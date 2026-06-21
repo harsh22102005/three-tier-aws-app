@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+app/frontend/build/
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+
+# Environment secrets
+.env
+*.pem
+
+# Logs
+*.log

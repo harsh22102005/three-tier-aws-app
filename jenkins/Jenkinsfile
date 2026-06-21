@@ -1,0 +1,84 @@
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_HUB_USER = 'your-dockerhub-username'
+        IMAGE_TAG       = "${env.BUILD_NUMBER}"
+    }
+
+    stages {
+
+        stage('Checkout Code') {
+            steps {
+                git branch: 'main', url: 'https://github.com/your-username/three-tier-aws-app.git'
+            }
+        }
+
+        stage('Build Backend Image') {
+            steps {
+                dir('app/backend') {
+                    sh 'docker build -t $DOCKER_HUB_USER/todo-backend:$IMAGE_TAG -t $DOCKER_HUB_USER/todo-backend:latest .'
+                }
+            }
+        }
+
+        stage('Build Frontend Image') {
+            steps {
+                dir('app/frontend') {
+                    sh 'docker build -t $DOCKER_HUB_USER/todo-frontend:$IMAGE_TAG -t $DOCKER_HUB_USER/todo-frontend:latest .'
+                }
+            }
+        }
+
+        stage('Run Tests') {
+            steps {
+                dir('app/backend') {
+                    sh 'npm install && npm test'
+                }
+            }
+        }
+
+        stage('Push Images to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh 'docker push $DOCKER_HUB_USER/todo-backend:$IMAGE_TAG'
+                    sh 'docker push $DOCKER_HUB_USER/todo-backend:latest'
+                    sh 'docker push $DOCKER_HUB_USER/todo-frontend:$IMAGE_TAG'
+                    sh 'docker push $DOCKER_HUB_USER/todo-frontend:latest'
+                }
+            }
+        }
+
+        stage('Terraform Apply (Infra Update)') {
+            steps {
+                dir('terraform') {
+                    sh 'terraform init'
+                    sh 'terraform apply -auto-approve'
+                }
+            }
+        }
+
+        stage('Refresh Auto Scaling Group') {
+            steps {
+                // Forces ASG instances to pull the new "latest" image via instance refresh
+                sh '''
+                aws autoscaling start-instance-refresh \
+                  --auto-scaling-group-name backend-asg
+                aws autoscaling start-instance-refresh \
+                  --auto-scaling-group-name frontend-asg
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Pipeline completed successfully. App deployed to AWS.'
+        }
+        failure {
+            echo 'Pipeline failed. Check logs above.'
+        }
+    }
+}

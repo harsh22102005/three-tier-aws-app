@@ -1,0 +1,20 @@
+.container {
+  max-width: 480px;
+  margin: 60px auto;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+form { display: flex; gap: 8px; margin-bottom: 20px; }
+input { flex: 1; padding: 8px; }
+button { padding: 8px 12px; cursor: pointer; }
+ul { list-style: none; padding: 0; }
+li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+  border: 1px solid #ddd;
+  margin-bottom: 6px;
+  border-radius: 4px;
+}
+li.done span { text-decoration: line-through; color: #888; }
+li span { cursor: pointer; }
